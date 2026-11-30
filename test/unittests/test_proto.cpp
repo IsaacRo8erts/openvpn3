@@ -2036,9 +2036,11 @@ TEST(Proto, IvProtoDynTlsCryptNeedsKeyExport)
     constexpr unsigned long tls_key_export = 1 << 3; // IV_PROTO_TLS_KEY_EXPORT
     constexpr unsigned long dyn_tls_crypt = 1 << 9;  // IV_PROTO_DYN_TLS_CRYPT
 
+    // SHA256 and AES-256-CTR are always in the CryptoAlgs table, so dynamic
+    // tls-crypt is announced exactly when key export is: never with mbed TLS,
+    // and still with OpenSSL.
     EXPECT_EQ((flags & tls_key_export) != 0, SSLLib::SSLAPI::support_key_material_export());
-    if (!SSLLib::SSLAPI::support_key_material_export())
-        EXPECT_EQ(flags & dyn_tls_crypt, 0UL);
+    EXPECT_EQ((flags & dyn_tls_crypt) != 0, SSLLib::SSLAPI::support_key_material_export());
 }
 
 TEST(Proto, IvCiphersNonPreferred)
