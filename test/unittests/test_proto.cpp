@@ -2018,6 +2018,29 @@ TEST(Proto, IvCiphersAead)
     EXPECT_EQ(ivciphers, expectedstr);
 }
 
+// Dynamic tls-crypt derives each renegotiation's control channel key with
+// export_key_material(), so it must only be announced alongside TLS key export.
+// With mbed TLS, which can't export keying material, announcing it made every
+// first renegotiation with an OpenVPN 2.6 server fail and restart the session.
+TEST(Proto, IvProtoDynTlsCryptNeedsKeyExport)
+{
+    CryptoAlgs::allow_default_dc_algs<SSLLib::CryptoAPI>(nullptr, true, false);
+
+    auto protoConf = openvpn::ProtoContext::ProtoConfig();
+
+    auto infostring = protoConf.peer_info_string(false);
+
+    auto ivproto = infostring.substr(infostring.find("IV_PROTO=") + std::strlen("IV_PROTO="));
+    const unsigned long flags = std::stoul(ivproto.substr(0, ivproto.find("\n")));
+
+    constexpr unsigned long tls_key_export = 1 << 3; // IV_PROTO_TLS_KEY_EXPORT
+    constexpr unsigned long dyn_tls_crypt = 1 << 9;  // IV_PROTO_DYN_TLS_CRYPT
+
+    EXPECT_EQ((flags & tls_key_export) != 0, SSLLib::SSLAPI::support_key_material_export());
+    if (!SSLLib::SSLAPI::support_key_material_export())
+        EXPECT_EQ(flags & dyn_tls_crypt, 0UL);
+}
+
 TEST(Proto, IvCiphersNonPreferred)
 {
     CryptoAlgs::allow_default_dc_algs<SSLLib::CryptoAPI>(nullptr, false, false);

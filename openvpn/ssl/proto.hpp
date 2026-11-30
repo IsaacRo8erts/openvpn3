@@ -1160,12 +1160,18 @@ class ProtoContext : public logging::LoggingMixin<OPENVPN_DEBUG_PROTO,
             if (supports_epoch_data)
                 iv_proto |= IV_PROTO_DATA_EPOCH;
 
-            if (CryptoAlgs::lookup("SHA256") != CryptoAlgs::NONE && CryptoAlgs::lookup("AES-256-CTR") != CryptoAlgs::NONE)
-                iv_proto |= IV_PROTO_DYN_TLS_CRYPT;
-
             if (SSLLib::SSLAPI::support_key_material_export())
             {
                 iv_proto |= IV_PROTO_TLS_KEY_EXPORT;
+
+                // Dynamic tls-crypt keys each renegotiation's control channel
+                // with export_key_material() on the TLS session, so announce it
+                // only when the SSL library can export keying material (mbed TLS
+                // can't).  Otherwise a server that accepts it, such as OpenVPN
+                // 2.6, makes the first renegotiation throw "TLS Keying material
+                // export error", and the session restarts.
+                if (CryptoAlgs::lookup("SHA256") != CryptoAlgs::NONE && CryptoAlgs::lookup("AES-256-CTR") != CryptoAlgs::NONE)
+                    iv_proto |= IV_PROTO_DYN_TLS_CRYPT;
             }
 
             out << "IV_VER=" << OPENVPN_VERSION << '\n';
